@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Meco — ElectionData.MY chat</title>
+<style>
+  :root {
+    --danger: #c81e3a;
+    --danger-soft: rgba(200, 30, 58, 0.12);
+    --border: #e2e2e2;
+    --washed: #f6f6f7;
+    --black-900: #1a1a1a;
+    --black-700: #3f3f3f;
+    --black-500: #737373;
+    --black-400: #9a9a9a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #fafafa;
+    color: var(--black-900);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .shell {
+    width: 100%;
+    max-width: 480px;
+    height: min(720px, calc(100vh - 48px));
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 20px 45px rgba(0,0,0,0.08);
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  header .title { font-weight: 600; font-size: 14px; }
+  header .subtitle { font-size: 11px; color: var(--black-500); margin-top: 2px; }
+  header button {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    color: var(--black-500);
+    padding: 6px;
+    border-radius: 8px;
+    font-size: 16px;
+    line-height: 1;
+  }
+  header button:hover { background: var(--washed); color: var(--black-900); }
+
+  .scroll-wrap { position: relative; flex: 1; min-height: 0; }
+  .scroll {
+    height: 100%;
+    overflow-y: auto;
+    background: #fbfbfb;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .empty-state { margin-top: auto; }
+  .empty-state h2 { font-size: 14px; margin: 0 0 4px; }
+  .empty-state p { font-size: 12px; color: var(--black-500); margin: 0 0 12px; line-height: 1.5; }
+  .starter {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 11px;
+    margin-bottom: 6px;
+    cursor: pointer;
+    color: var(--black-700);
+  }
+  .starter:hover { border-color: var(--danger); color: var(--danger); }
+
+  .msg-row { display: flex; flex-direction: column; }
+  .msg-row.user { align-items: flex-end; }
+  .msg-row.assistant { align-items: flex-start; }
+  .bubble {
+    max-width: 88%;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg-row.user .bubble { background: var(--danger); color: #fff; }
+  .msg-row.assistant .bubble { background: #fff; border: 1px solid var(--border); color: var(--black-700); }
+  .bubble b { font-weight: 600; }
+  .bubble code { background: var(--washed); border-radius: 4px; padding: 1px 4px; font-family: monospace; font-size: 11px; }
+  .copy-btn {
+    margin-top: 4px;
+    font-size: 10px;
+    color: var(--black-400);
+    background: none;
+    border: none;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 4px;
+  }
+  .msg-row.assistant:hover .copy-btn { display: inline-flex; }
+
+  .tool-marker { font-size: 11px; color: var(--black-500); }
+  .tool-marker button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: inherit;
+    padding: 0;
+    font-size: inherit;
+  }
+  .tool-marker button:disabled { cursor: default; }
+  .tool-marker .dot {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 1px solid var(--border); background: #fff;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; font-size: 10px;
+  }
+  .tool-marker .chevron { transition: transform 0.15s; font-size: 9px; }
+  .tool-marker .chevron.open { transform: rotate(90deg); }
+  .tool-detail {
+    margin: 4px 0 0 22px;
+    padding-left: 10px;
+    border-left: 1px solid var(--border);
+    display: none;
+  }
+  .tool-detail.open { display: block; }
+  .tool-detail .fn { font-family: monospace; font-size: 10px; color: var(--black-400); margin-bottom: 4px; }
+  .tool-detail .label { font-size: 9px; font-weight: 600; text-transform: uppercase; color: var(--black-400); margin: 6px 0 2px; }
+  .tool-detail pre {
+    background: var(--washed); border-radius: 6px; padding: 8px;
+    font-size: 10px; line-height: 1.4; max-height: 160px; overflow: auto; margin: 0;
+    white-space: pre-wrap; word-break: break-word;
+  }
+
+  .spinner {
+    display: inline-block; width: 10px; height: 10px;
+    border: 2px solid var(--border); border-top-color: var(--danger);
+    border-radius: 50%; animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .activity-card, .activity-table, .activity-alert, .candidate-card {
+    border: 1px solid var(--border); border-radius: 10px; background: #fff; overflow: hidden;
+  }
+  .activity-card, .activity-alert { padding: 8px 12px; }
+  .activity-card .title, .activity-alert .title { font-size: 12px; font-weight: 600; margin: 0; }
+  .activity-card .desc, .activity-alert .desc { font-size: 11px; color: var(--black-500); margin: 4px 0 0; }
+  .activity-alert.info { border-color: #93c5fd; background: #eff6ff; }
+  .activity-alert.warning { border-color: #fcd34d; background: #fffbeb; }
+  .activity-alert.success { border-color: #86efac; background: #f0fdf4; }
+  .activity-alert.error { border-color: #fca5a5; background: #fef2f2; }
+
+  .activity-table table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .activity-table thead { background: var(--washed); position: sticky; top: 0; }
+  .activity-table th, .activity-table td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+  .activity-table .table-scroll { max-height: 220px; overflow: auto; }
+  .activity-table .table-head { padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600; }
+
+  .candidate-card .head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+  .candidate-card .avatar {
+    width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 11px;
+  }
+  .candidate-card .name { font-size: 12px; font-weight: 600; }
+  .candidate-card .party-line { font-size: 11px; font-weight: 500; margin-top: 2px; }
+  .candidate-card .result-badge {
+    margin-left: auto; font-size: 10px; font-weight: 600; text-transform: uppercase;
+    padding: 2px 8px; border-radius: 999px; flex-shrink: 0;
+  }
+  .candidate-card .body { padding: 0 12px 12px; font-size: 11px; color: var(--black-700); }
+  .candidate-card .seat-line { margin: 0 0 4px; }
+  .candidate-card .tag { background: var(--washed); border-radius: 4px; padding: 1px 5px; font-size: 9px; font-weight: 600; text-transform: uppercase; margin-left: 6px; }
+  .candidate-card .election-line { color: var(--black-500); margin: 0 0 8px; }
+  .candidate-card .stats { background: rgba(0,0,0,0.02); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; margin-bottom: 6px; }
+  .candidate-card .stat-row { display: flex; justify-content: space-between; gap: 10px; }
+  .candidate-card .stat-label { font-size: 9px; text-transform: uppercase; color: var(--black-400); }
+  .candidate-card .stat-value { font-size: 11px; font-weight: 500; }
+  .candidate-card .career { color: var(--black-500); }
+
+  .working { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--black-500); }
+  .error-box { border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; border-radius: 8px; padding: 8px 12px; font-size: 11px; }
+
+  .jump-btn {
+    position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+    width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border);
+    background: #fff; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+    display: none; align-items: center; justify-content: center; font-size: 14px; color: var(--black-700);
+  }
+  .jump-btn.show { display: flex; }
+
+  form.composer {
+    border-top: 1px solid var(--border);
+    padding: 10px;
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  form.composer textarea {
+    flex: 1;
+    resize: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-family: inherit;
+    min-height: 38px;
+    max-height: 110px;
+  }
+  form.composer textarea:focus { outline: none; border-color: var(--danger); }
+  form.composer button {
+    width: 38px; height: 38px; border-radius: 8px; border: none;
+    background: var(--danger); color: #fff; cursor: pointer; font-size: 15px; flex-shrink: 0;
+  }
+  form.composer button:disabled { background: var(--washed); color: var(--black-400); cursor: not-allowed; }
+</style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div>
+        <div class="title">Meco</div>
+        <div class="subtitle">Malaysian election data assistant</div>
+      </div>
+      <div style="display:flex; gap:4px;">
+        <button id="new-chat-btn" title="New chat">&#9998;</button>
+      </div>
+    </header>
+    <div class="scroll-wrap">
+      <div class="scroll" id="scroll"></div>
+      <button class="jump-btn" id="jump-btn">&#8595;</button>
+    </div>
+    <form class="composer" id="composer">
+      <textarea id="input" placeholder="Ask about candidates, seats, parties, or election results" rows="1"></textarea>
+      <button type="submit" id="send-btn">&#10148;</button>
+    </form>
+  </div>
+
+<script>
+const CHAT_URL = window.location.origin + "/chat";
+
+const STARTER_PROMPTS = [
+  "Show me the recent election history for Padang Besar",
+  "Who is the youngest MP ever elected?",
+  "Which party had the highest average winning majority in GE-15?",
+];
+
+const TOOL_LABELS = {
+  search_candidates: "Searching candidates",
+  get_candidate_results: "Loading candidate results",
+  search_seats: "Searching seats",
+  get_seat_results: "Loading seat results",
+  get_contest_result: "Loading contest result",
+  search_parties: "Searching parties",
+  get_party_results: "Loading party results",
+  search_elections: "Searching elections",
+  get_election_party_summary: "Loading party summary",
+  get_election_seat_results: "Loading seat results",
+  get_election_stats: "Loading election stats",
+  get_byelections: "Loading byelections",
+  query_data_lake: "Querying data lake",
+  show_ui: "Preparing result view",
+};
+
+const FUNNY_LOADING_WORDS = [
+  "Sheratoning", "Katak-ing", "Jumping parties", "Plotting", "Cooking",
+  "Looking for SD", "Sending radiocar", "Komploting", "Bilion-ing", "Bubar-ing",
+];
+
+const COALITION_COLORS = {
+  BN: "#0033a0", PH: "#a02334", PN: "#0f6e51", GPS: "#e07a17",
+  GRS: "#7c3aed", WARISAN: "#8a5a2c", BEBAS: "#6b7280", ALONE: "#6b7280",
+};
+
+function coalitionColor(coalition) {
+  if (typeof coalition !== "string") return COALITION_COLORS.BEBAS;
+  return COALITION_COLORS[coalition.trim().toUpperCase()] ?? COALITION_COLORS.BEBAS;
+}
+
+function initials(name) {
+  const words = (name || "").replace(/\bbin\b|\bbinti\b|\ba\/l\b|\ba\/p\b/gi, "").trim().split(/\s+/);
+  const first = words[0]?.[0] ?? "";
+  const last = words.length > 1 ? words[words.length - 1]?.[0] ?? "" : "";
+  return (first + last).toUpperCase() || "?";
+}
+
+function escapeHtml(text) {
+  return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// Minimal markdown: bold, inline code, line breaks. Good enough for short agent replies.
+function renderMarkdown(text) {
+  let html = escapeHtml(text || "");
+  html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+  html = html.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  return html;
+}
+
+function randomLoadingWord() {
+  return FUNNY_LOADING_WORDS[Math.floor(Math.random() * FUNNY_LOADING_WORDS.length)];
+}
+
+function createId(prefix) {
+  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+// ---- State ----
+let threadId = createId("thread");
+let messages = []; // {id, role, content} sent as history to the backend
+let isStreaming = false;
+let currentController = null;
+let isAtBottom = true;
+
+const scrollEl = document.getElementById("scroll");
+const jumpBtn = document.getElementById("jump-btn");
+const composer = document.getElementById("composer");
+const input = document.getElementById("input");
+const sendBtn = document.getElementById("send-btn");
+const newChatBtn = document.getElementById("new-chat-btn");
+
+function scrollToBottom() {
+  scrollEl.scrollTo({ top: scrollEl.scrollHeight, behavior: "smooth" });
+}
+
+scrollEl.addEventListener("scroll", () => {
+  const distance = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight;
+  isAtBottom = distance < 48;
+  jumpBtn.classList.toggle("show", !isAtBottom);
+});
+
+jumpBtn.addEventListener("click", () => {
+  isAtBottom = true;
+  jumpBtn.classList.remove("show");
+  scrollToBottom();
+});
+
+function maybeAutoScroll() {
+  if (isAtBottom) scrollToBottom();
+}
+
+function renderEmptyState() {
+  scrollEl.innerHTML = "";
+  const wrap = document.createElement("div");
+  wrap.className = "empty-state";
+  wrap.innerHTML = `
+    <h2>Ask Meco</h2>
+    <p>Query candidates, seats, parties, elections, byelections, and result summaries — including full data-lake analysis (demographics, saluran-level results, trends).</p>
+  `;
+  STARTER_PROMPTS.forEach((prompt) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "starter";
+    btn.textContent = prompt;
+    btn.addEventListener("click", () => submitMessage(prompt));
+    wrap.appendChild(btn);
+  });
+  scrollEl.appendChild(wrap);
+}
+
+function clearTranscript() {
+  scrollEl.innerHTML = "";
+}
+
+function newChat() {
+  if (currentController) currentController.abort();
+  isStreaming = false;
+  messages = [];
+  threadId = createId("thread");
+  input.value = "";
+  updateSendState();
+  renderEmptyState();
+}
+newChatBtn.addEventListener("click", newChat);
+
+function updateSendState() {
+  sendBtn.disabled = isStreaming || input.value.trim().length === 0;
+}
+input.addEventListener("input", updateSendState);
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    submitMessage(input.value);
+  }
+});
+composer.addEventListener("submit", (e) => {
+  e.preventDefault();
+  submitMessage(input.value);
+});
+
+// ---- Rendering helpers for message/tool/activity rows ----
+
+function addMessageRow(id, role, content) {
+  if (scrollEl.querySelector(".empty-state")) clearTranscript();
+  const row = document.createElement("div");
+  row.className = `msg-row ${role}`;
+  row.id = id;
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.innerHTML = role === "user" ? escapeHtml(content) : renderMarkdown(content);
+  row.appendChild(bubble);
+  if (role === "assistant") {
+    const copyBtn = document.createElement("button");
+    copyBtn.className = "copy-btn";
+    copyBtn.textContent = "Copy";
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(row._rawContent || "");
+        copyBtn.textContent = "Copied";
+        setTimeout(() => (copyBtn.textContent = "Copy"), 1500);
+      } catch {}
+    });
+    row.appendChild(copyBtn);
+  }
+  row._rawContent = content;
+  scrollEl.appendChild(row);
+  maybeAutoScroll();
+  return row;
+}
+
+function updateMessageRow(id, content) {
+  const row = document.getElementById(id);
+  if (!row) return;
+  row._rawContent = content;
+  row.querySelector(".bubble").innerHTML = renderMarkdown(content);
+  maybeAutoScroll();
+}
+
+function addToolRow(id, name) {
+  if (scrollEl.querySelector(".empty-state")) clearTranscript();
+  const wrap = document.createElement("div");
+  wrap.className = "tool-marker";
+  wrap.id = id;
+  wrap.dataset.name = name;
+  wrap.innerHTML = `
+    <button type="button" disabled>
+      <span class="dot"><span class="spinner"></span></span>
+      <span class="label">${TOOL_LABELS[name] ?? name.replaceAll("_", " ")}</span>
+      <span class="chevron"></span>
+    </button>
+    <div class="tool-detail"><div class="fn">${escapeHtml(name)}</div></div>
+  `;
+  scrollEl.appendChild(wrap);
+  maybeAutoScroll();
+  return wrap;
+}
+
+function finishToolRow(id) {
+  const wrap = document.getElementById(id);
+  if (!wrap) return;
+  wrap.querySelector(".dot").innerHTML = "&#10003;";
+  wrap.querySelector(".dot").style.color = "#c81e3a";
+  refreshToolExpandability(wrap);
+}
+
+function setToolArgs(id, args) {
+  const wrap = document.getElementById(id);
+  if (!wrap) return;
+  wrap.dataset.args = JSON.stringify(args);
+  const detail = wrap.querySelector(".tool-detail");
+  let argsBlock = detail.querySelector(".args-block");
+  if (!argsBlock) {
+    argsBlock = document.createElement("div");
+    argsBlock.className = "args-block";
+    argsBlock.innerHTML = `<div class="label">Arguments</div><pre></pre>`;
+    detail.appendChild(argsBlock);
+  }
+  argsBlock.querySelector("pre").textContent = JSON.stringify(args, null, 2);
+  refreshToolExpandability(wrap);
+}
+
+function setToolResult(id, resultText) {
+  const wrap = document.getElementById(id);
+  if (!wrap) return;
+  wrap.dataset.result = resultText;
+  const detail = wrap.querySelector(".tool-detail");
+  let resultBlock = detail.querySelector(".result-block");
+  if (!resultBlock) {
+    resultBlock = document.createElement("div");
+    resultBlock.className = "result-block";
+    resultBlock.innerHTML = `<div class="label">Response</div><pre></pre>`;
+    detail.appendChild(resultBlock);
+  }
+  let pretty = resultText;
+  try { pretty = JSON.stringify(JSON.parse(resultText), null, 2); } catch {}
+  resultBlock.querySelector("pre").textContent = pretty;
+  refreshToolExpandability(wrap);
+}
+
+function refreshToolExpandability(wrap) {
+  const hasArgs = Boolean(wrap.dataset.args);
+  const hasResult = Boolean(wrap.dataset.result);
+  const btn = wrap.querySelector("button");
+  const chevron = wrap.querySelector(".chevron");
+  const detail = wrap.querySelector(".tool-detail");
+  if (hasArgs || hasResult) {
+    btn.disabled = false;
+    chevron.textContent = "›";
+    if (!btn.dataset.wired) {
+      btn.dataset.wired = "1";
+      btn.addEventListener("click", () => {
+        const open = detail.classList.toggle("open");
+        chevron.classList.toggle("open", open);
+      });
+    }
+  }
+}
+
+function normalizeActivityContent(content) {
+  if (content && typeof content.props === "object" && !Array.isArray(content.props)) {
+    return { ...content, ...content.props };
+  }
+  return content;
+}
+
+function renderTableColumns(rawColumns) {
+  return (rawColumns || [])
+    .map((c) => (typeof c === "string" ? { key: c, title: c } : { key: c.key || c.field, title: c.title || c.key || c.field }))
+    .filter((c) => c.key)
+    .slice(0, 8);
+}
+
+function addActivityRow(id, activityType, content) {
+  if (scrollEl.querySelector(".empty-state")) clearTranscript();
+  const wrap = document.createElement("div");
+  wrap.id = id;
+
+  if (activityType === "ui:candidate") {
+    wrap.innerHTML = renderCandidateCard(content);
+  } else if (activityType === "ui:table") {
+    wrap.innerHTML = renderTable(content);
+  } else if (activityType === "ui:alert") {
+    wrap.innerHTML = renderAlert(content);
+  } else if (activityType === "ui:card") {
+    wrap.innerHTML = renderCard(content);
+  } else {
+    wrap.innerHTML = `<pre class="tool-detail" style="display:block;margin:0;">${escapeHtml(JSON.stringify(content, null, 2))}</pre>`;
+  }
+  scrollEl.appendChild(wrap);
+  maybeAutoScroll();
+}
+
+function renderCard(content) {
+  const n = normalizeActivityContent(content);
+  return `<div class="activity-card">
+    ${n.title ? `<p class="title">${escapeHtml(n.title)}</p>` : ""}
+    ${n.description || n.body ? `<p class="desc">${escapeHtml(n.description || n.body)}</p>` : ""}
+  </div>`;
+}
+
+function renderAlert(content) {
+  const n = normalizeActivityContent(content);
+  const variant = ["info", "warning", "success", "error"].includes(n.variant) ? n.variant : "info";
+  return `<div class="activity-alert ${variant}">
+    ${n.title ? `<p class="title">${escapeHtml(n.title)}</p>` : ""}
+    ${n.description || n.body ? `<p class="desc">${escapeHtml(n.description || n.body)}</p>` : ""}
+  </div>`;
+}
+
+function renderTable(content) {
+  const n = normalizeActivityContent(content);
+  const columns = renderTableColumns(n.columns);
+  const rows = Array.isArray(n.rows) ? n.rows : Array.isArray(n.data) ? n.data : [];
+  if (!columns.length || !rows.length) {
+    return `<div class="activity-table"><pre style="margin:0;padding:10px;font-size:10px;">${escapeHtml(JSON.stringify(content, null, 2))}</pre></div>`;
+  }
+  const head = columns.map((c) => `<th>${escapeHtml(c.title)}</th>`).join("");
+  const body = rows.slice(0, 30).map((row) => {
+    const cells = columns.map((c) => `<td>${escapeHtml(String(row[c.key] ?? "-"))}</td>`).join("");
+    return `<tr>${cells}</tr>`;
+  }).join("");
+  const title = n.title ? `<div class="table-head">${escapeHtml(n.title)}</div>` : "";
+  return `<div class="activity-table">${title}<div class="table-scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+}
+
+function renderCandidateCard(content) {
+  const n = normalizeActivityContent(content);
+  const color = coalitionColor(n.coalition);
+  const won = (n.result || "").toLowerCase() === "won";
+  const rows = [];
+  if (n.votes !== undefined) {
+    rows.push(["Votes", `${Number(n.votes).toLocaleString()}${n.votes_perc !== undefined ? ` (${Number(n.votes_perc).toFixed(1)}%)` : ""}`]);
+  }
+  if (n.majority !== undefined) {
+    rows.push(["Majority", `${Number(n.majority).toLocaleString()}${n.majority_perc !== undefined ? ` (${Number(n.majority_perc).toFixed(1)}%)` : ""}`]);
+  }
+  if (n.voter_turnout !== undefined) {
+    rows.push(["Voter turnout", `${Number(n.voter_turnout).toLocaleString()}${n.voter_turnout_perc !== undefined ? ` (${Number(n.voter_turnout_perc).toFixed(1)}%)` : ""}`]);
+  }
+  const statRows = rows.map(([label, value]) => `
+    <div class="stat-row"><span class="stat-label">${escapeHtml(label)}</span><span class="stat-value">${escapeHtml(value)}</span></div>
+  `).join("");
+  const career = n.wins !== undefined && n.losses !== undefined
+    ? `<p class="career">Career: ${n.contests !== undefined ? `${n.contests} contests · ` : ""}<b>${n.wins}W</b> – <b>${n.losses}L</b></p>`
+    : "";
+  return `
+  <div class="candidate-card">
+    <div class="head" style="background:${color}14;">
+      <div class="avatar" style="background:${color};">${escapeHtml(initials(n.name || ""))}</div>
+      <div style="min-width:0; flex:1;">
+        <div class="name">${escapeHtml(n.name || "Unknown candidate")}</div>
+        ${n.party || n.coalition ? `<div class="party-line" style="color:${color};">${escapeHtml(n.party || "")}${n.party && n.coalition ? " · " : ""}${escapeHtml(n.coalition || "")}</div>` : ""}
+      </div>
+      ${n.result ? `<span class="result-badge" style="color:${won ? "#0f6e51" : "#6b7280"}; background:${won ? "#0f6e511f" : "#6b72801f"};">${escapeHtml(String(n.result).replaceAll("_", " "))}</span>` : ""}
+    </div>
+    <div class="body">
+      ${n.seat || n.type ? `<p class="seat-line">${escapeHtml(n.seat || "")}${n.state ? `, ${escapeHtml(n.state)}` : ""}${n.type ? `<span class="tag">${escapeHtml(n.type)}</span>` : ""}</p>` : ""}
+      ${n.election_name || n.date ? `<p class="election-line">${escapeHtml(n.election_name || "")}${n.election_name && n.date ? " · " : ""}${escapeHtml(n.date || "")}</p>` : ""}
+      ${rows.length ? `<div class="stats">${statRows}</div>` : ""}
+      ${career}
+    </div>
+  </div>`;
+}
+
+let workingRow = null;
+
+function showWorking() {
+  workingRow = document.createElement("div");
+  workingRow.className = "working";
+  workingRow.innerHTML = `<span class="spinner"></span><span>${randomLoadingWord()}…</span>`;
+  scrollEl.appendChild(workingRow);
+  maybeAutoScroll();
+}
+
+function hideWorking() {
+  if (workingRow) {
+    workingRow.remove();
+    workingRow = null;
+  }
+}
+
+function addErrorRow(text) {
+  if (scrollEl.querySelector(".empty-state")) clearTranscript();
+  const box = document.createElement("div");
+  box.className = "error-box";
+  box.textContent = text;
+  scrollEl.appendChild(box);
+  maybeAutoScroll();
+}
+
+// ---- SSE streaming against /chat ----
+
+async function submitMessage(rawText) {
+  const text = (rawText || "").trim();
+  if (!text || isStreaming) return;
+
+  const userId = createId("user");
+  messages.push({ id: userId, role: "user", content: text });
+  addMessageRow(userId, "user", text);
+  input.value = "";
+  updateSendState();
+
+  isStreaming = true;
+  updateSendState();
+  showWorking();
+
+  const controller = new AbortController();
+  currentController = controller;
+
+  let currentAssistantRow = null;
+  let currentAssistantId = null;
+  const toolIdByCallId = new Map();
+
+  try {
+    const response = await fetch(CHAT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        threadId,
+        messages: messages.map((m) => ({ id: m.id, role: m.role, content: m.content })),
+      }),
+    });
+
+    if (!response.ok || !response.body) {
+      throw new Error(`Request failed: ${response.status}`);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop() ?? "";
+
+      for (const frame of frames) {
+        const line = frame.split("\n").find((l) => l.startsWith("data:"));
+        if (!line) continue;
+        let event;
+        try {
+          event = JSON.parse(line.slice(5).trim());
+        } catch {
+          continue;
+        }
+        handleEvent(event);
+      }
+    }
+  } catch (err) {
+    if (err.name !== "AbortError") {
+      hideWorking();
+      addErrorRow(err.message || "The assistant could not be reached.");
+    }
+  } finally {
+    isStreaming = false;
+    currentController = null;
+    hideWorking();
+    updateSendState();
+  }
+
+  function handleEvent(event) {
+    switch (event.type) {
+      case "TEXT_MESSAGE_START": {
+        hideWorking();
+        currentAssistantId = event.messageId;
+        currentAssistantRow = null; // created lazily once content arrives
+        messages.push({ id: currentAssistantId, role: "assistant", content: "" });
+        break;
+      }
+      case "TEXT_MESSAGE_CONTENT": {
+        const entry = messages.find((m) => m.id === event.messageId);
+        if (entry) entry.content += event.delta;
+        if (entry && entry.content) {
+          if (!currentAssistantRow) {
+            currentAssistantRow = addMessageRow(event.messageId, "assistant", entry.content);
+          } else {
+            updateMessageRow(event.messageId, entry.content);
+          }
+        }
+        break;
+      }
+      case "TEXT_MESSAGE_END": {
+        currentAssistantRow = null;
+        break;
+      }
+      case "TOOL_CALL_START": {
+        hideWorking();
+        const rowId = createId("tool");
+        toolIdByCallId.set(event.toolCallId, rowId);
+        addToolRow(rowId, event.toolCallName);
+        break;
+      }
+      case "TOOL_CALL_ARGS": {
+        const rowId = toolIdByCallId.get(event.toolCallId);
+        if (!rowId) break;
+        try {
+          setToolArgs(rowId, JSON.parse(event.delta));
+        } catch {
+          setToolArgs(rowId, { raw: event.delta });
+        }
+        break;
+      }
+      case "TOOL_CALL_END": {
+        const rowId = toolIdByCallId.get(event.toolCallId);
+        if (rowId) finishToolRow(rowId);
+        showWorking();
+        break;
+      }
+      case "TOOL_CALL_RESULT": {
+        const rowId = toolIdByCallId.get(event.toolCallId);
+        if (rowId) setToolResult(rowId, event.content);
+        break;
+      }
+      case "ACTIVITY_SNAPSHOT": {
+        hideWorking();
+        addActivityRow(createId("activity"), event.activityType, event.content);
+        showWorking();
+        break;
+      }
+      case "RUN_ERROR": {
+        hideWorking();
+        addErrorRow(event.message || "The assistant hit an error.");
+        break;
+      }
+      case "RUN_FINISHED": {
+        hideWorking();
+        break;
+      }
+      default:
+        break; // ignore RAW / state / other passthrough events
+    }
+  }
+}
+
+renderEmptyState();
+updateSendState();
+</script>
+</body>
+</html>
