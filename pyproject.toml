@@ -3,13 +3,6 @@ name = "electiondata-chatbot-api"
 version = "0.1.0"
 description = "Stateless Agno chatbot API for ElectionData.MY"
 readme = "README.md"
-keywords = [
-    "gerrymandering",
-    "skipping parliament",
-    "seatmaxxing",
-    "belum rasmi",
-    "campaigning",
-]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "agno>=2.5.13",
